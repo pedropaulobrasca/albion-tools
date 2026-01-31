@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Sidebar from './components/Sidebar';
 import MarketPrice from './components/MarketPrice';
+import RefiningCalc from './components/RefiningCalc';
 
 function App() {
   const [activePage, setActivePage] = useState('market-prices');
@@ -11,7 +12,7 @@ function App() {
       case 'market-prices':
         return <MarketPrice />;
       case 'refining-calc':
-        return <div className="coming-soon-page">Calculadora de Refino - Em breve!</div>;
+        return <RefiningCalc />;
       case 'crafting-calc':
         return <div className="coming-soon-page">Calculadora de Crafting - Em breve!</div>;
       case 'transport-calc':

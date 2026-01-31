@@ -20,8 +20,7 @@ const MENU_ITEMS = [
     id: 'refining-calc',
     name: 'Refino',
     icon: Flame,
-    description: 'Calculadora de refino',
-    disabled: true
+    description: 'Calculadora de refino'
   },
   {
     id: 'crafting-calc',

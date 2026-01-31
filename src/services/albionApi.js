@@ -1,3 +1,5 @@
+import { RESOURCE_TYPES, REFINING_TIERS, getEnchantedItemId, tierSupportsEnchantment } from '../data/refining';
+
 const API_BASE = 'https://west.albion-online-data.com/api/v2';
 
 // Formata tempo relativo (ex: "há 2 horas")
@@ -24,7 +26,8 @@ const CITIES = {
   'Fort Sterling': 'Fort Sterling',
   'Lymhurst': 'Lymhurst',
   'Thetford': 'Thetford',
-  'Caerleon': 'Caerleon'
+  'Caerleon': 'Caerleon',
+  'Brecilien': 'Brecilien'
 };
 
 const CITY_BONUSES = {
@@ -172,5 +175,131 @@ export const REFINING_RECIPES = {
   7: { raw: 5, previous: 1 },
   8: { raw: 5, previous: 1 }
 };
+
+// Busca todos os preços necessários para cálculo de refino
+// enchantLevel: 0 = normal, 1-4 = encantamento
+export async function getRefiningPrices(resourceType, city, enchantLevel = 0) {
+  try {
+    const resource = RESOURCE_TYPES[resourceType];
+    if (!resource) throw new Error('Tipo de recurso inválido');
+
+    // Monta lista de IDs para buscar
+    // Raw: T3-T8, Refined: T2-T8
+    const itemIds = [];
+    const itemIdMap = { raw: {}, refined: {} };
+
+    // Raw resources (T3-T8 para refinar T3-T8)
+    REFINING_TIERS.forEach(tier => {
+      const baseId = resource.raw[tier];
+      // Só aplica encantamento em T4+
+      const enchant = tierSupportsEnchantment(tier) ? enchantLevel : 0;
+      const itemId = getEnchantedItemId(baseId, enchant);
+      itemIds.push(itemId);
+      itemIdMap.raw[tier] = itemId;
+    });
+
+    // Refined resources (T2-T8 - T2 é necessário para refinar T3)
+    ['T2', ...REFINING_TIERS].forEach(tier => {
+      const baseId = resource.refined[tier];
+      // Só aplica encantamento em T4+
+      const enchant = tierSupportsEnchantment(tier) ? enchantLevel : 0;
+      const itemId = getEnchantedItemId(baseId, enchant);
+      itemIds.push(itemId);
+      itemIdMap.refined[tier] = itemId;
+    });
+
+    // Busca preços de todas as cidades principais
+    const cities = Object.keys(CITIES);
+    const url = `${API_BASE}/stats/prices/${itemIds.join(',')}.json?locations=${cities.join(',')}`;
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Falha ao buscar preços de refino');
+
+    const data = await response.json();
+
+    // Organiza os preços por tipo e tier
+    const prices = {
+      raw: {},    // Preços de matéria prima
+      refined: {} // Preços de material refinado
+    };
+
+    // Inicializa estrutura por tier
+    REFINING_TIERS.forEach(tier => {
+      prices.raw[tier] = {};
+      prices.refined[tier] = {};
+    });
+    prices.refined['T2'] = {}; // T2 refined também é necessário
+
+    // Processa os dados retornados (filtra apenas quality=1)
+    data.forEach(item => {
+      // Ignora qualidades diferentes de 1 (Normal)
+      if (item.quality !== 1) return;
+
+      const itemId = item.item_id;
+      const itemCity = item.city;
+
+      // Identifica se é raw ou refined e qual tier usando o mapa
+      Object.entries(itemIdMap.raw).forEach(([tier, id]) => {
+        if (itemId === id && prices.raw[tier]) {
+          prices.raw[tier][itemCity] = {
+            sellPrice: item.sell_price_min || 0,
+            buyPrice: item.buy_price_max || 0,
+            sellDate: item.sell_price_min_date,
+            buyDate: item.buy_price_max_date
+          };
+        }
+      });
+
+      Object.entries(itemIdMap.refined).forEach(([tier, id]) => {
+        if (itemId === id && prices.refined[tier]) {
+          prices.refined[tier][itemCity] = {
+            sellPrice: item.sell_price_min || 0,
+            buyPrice: item.buy_price_max || 0,
+            sellDate: item.sell_price_min_date,
+            buyDate: item.buy_price_max_date
+          };
+        }
+      });
+    });
+
+    return {
+      resourceType,
+      resourceName: resource.name,
+      bonusCity: resource.bonusCity,
+      enchantLevel,
+      prices,
+      itemIdMap
+    };
+  } catch (error) {
+    console.error('Erro ao buscar preços de refino:', error);
+    throw error;
+  }
+}
+
+// Encontra o melhor preço de compra para um item em todas as cidades
+export function findBestBuyPrice(tierPrices) {
+  let best = { city: null, price: Infinity };
+
+  Object.entries(tierPrices).forEach(([city, data]) => {
+    if (data.sellPrice > 0 && data.sellPrice < best.price) {
+      best = { city, price: data.sellPrice, date: data.sellDate };
+    }
+  });
+
+  return best.city ? best : null;
+}
+
+// Encontra o melhor preço de venda para um item em todas as cidades
+export function findBestSellPrice(tierPrices) {
+  let best = { city: null, price: 0 };
+
+  Object.entries(tierPrices).forEach(([city, data]) => {
+    if (data.sellPrice > best.price) {
+      best = { city, price: data.sellPrice, date: data.sellDate };
+    }
+  });
+
+  return best.city ? best : null;
+}
 
 export { CITIES, CITY_BONUSES };
