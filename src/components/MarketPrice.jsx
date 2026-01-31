@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { getPrices, CITIES, formatTimeAgo } from '../services/albionApi';
-import { ITEMS, getItemIconUrl, searchItems, TIERS, getTierFromId } from '../data/items';
+import { ITEMS, getItemIconUrl, searchItems, TIERS, getTierFromId, ENCHANTMENTS, getItemIdWithEnchantment, QUALITIES } from '../data/items';
 
 export default function MarketPrice() {
   const [searchTerm, setSearchTerm] = useState('');
   const [tierFilter, setTierFilter] = useState('all');
+  const [enchantment, setEnchantment] = useState('0');
+  const [quality, setQuality] = useState('1');
   const [suggestions, setSuggestions] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -42,14 +44,15 @@ export default function MarketPrice() {
   }, []);
 
   // Busca preços do item selecionado
-  const fetchPrices = async (item) => {
+  const fetchPrices = async (item, ench = enchantment, qual = quality) => {
     setLoading(true);
     setError(null);
     setPrices(null);
 
     try {
       const allCities = Object.values(CITIES);
-      const priceData = await getPrices([item.id], allCities, 1);
+      const itemIdWithEnch = getItemIdWithEnchantment(item.id, ench);
+      const priceData = await getPrices([itemIdWithEnch], allCities, parseInt(qual));
 
       if (!priceData || priceData.length === 0) {
         setError('Nenhum preço encontrado para este item');
@@ -120,24 +123,68 @@ export default function MarketPrice() {
         <p className="subtitle">Busque qualquer item para ver os preços em todas as cidades</p>
 
         <div className="search-container">
+          {/* Filtros */}
+          <div className="filters-row">
+            <div className="filter-group">
+              <span className="filter-label">Tier</span>
+              <select
+                className="filter-select"
+                value={tierFilter}
+                onChange={(e) => setTierFilter(e.target.value)}
+              >
+                <option value="all">Todos</option>
+                {TIERS.map(tier => (
+                  <option key={tier} value={tier}>{tier}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filter-group">
+              <span className="filter-label">Encantamento</span>
+              <select
+                className="filter-select"
+                value={enchantment}
+                onChange={(e) => {
+                  setEnchantment(e.target.value);
+                  if (selectedItem) {
+                    fetchPrices(selectedItem, e.target.value, quality);
+                  }
+                }}
+              >
+                {ENCHANTMENTS.map(ench => (
+                  <option key={ench.value} value={ench.value}>{ench.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filter-group">
+              <span className="filter-label">Qualidade</span>
+              <select
+                className="filter-select"
+                value={quality}
+                onChange={(e) => {
+                  setQuality(e.target.value);
+                  if (selectedItem) {
+                    fetchPrices(selectedItem, enchantment, e.target.value);
+                  }
+                }}
+              >
+                {QUALITIES.map(q => (
+                  <option key={q.value} value={q.value}>{q.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Campo de busca */}
           <div className="search-input-wrapper">
-            <select
-              className="tier-select"
-              value={tierFilter}
-              onChange={(e) => setTierFilter(e.target.value)}
-            >
-              <option value="all">Todos Tiers</option>
-              {TIERS.map(tier => (
-                <option key={tier} value={tier}>{tier}</option>
-              ))}
-            </select>
             <input
               ref={inputRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={handleInputFocus}
-              placeholder="Digite o nome do item..."
+              placeholder="🔍 Digite o nome do item..."
               className="search-input"
             />
             {searchTerm && (
@@ -200,17 +247,19 @@ export default function MarketPrice() {
           {/* Card do item selecionado */}
           <div className="item-header">
             <img
-              src={getItemIconUrl(selectedItem.id, 100)}
+              key={`${selectedItem.id}-${enchantment}-${quality}`}
+              src={getItemIconUrl(getItemIdWithEnchantment(selectedItem.id, enchantment), 100, parseInt(quality))}
               alt={selectedItem.name}
               className="item-icon-large"
               onError={(e) => e.target.src = 'https://render.albiononline.com/v1/item/T4_BAG.png'}
             />
             <div className="item-details">
               <h3>
-                <span className="tier-badge large">{getTierFromId(selectedItem.id)}</span>
+                <span className="tier-badge large">{getTierFromId(selectedItem.id)}{ENCHANTMENTS.find(e => e.value === enchantment)?.short}</span>
                 {selectedItem.name}
+                {quality !== '1' && <span className="quality-badge" data-quality={quality}>{QUALITIES.find(q => q.value === quality)?.label}</span>}
               </h3>
-              <span className="item-id">{selectedItem.id}</span>
+              <span className="item-id">{getItemIdWithEnchantment(selectedItem.id, enchantment)}</span>
               <span className="item-category">{selectedItem.category} / {selectedItem.subcategory}</span>
             </div>
             {priceDiff > 0 && (
@@ -223,7 +272,7 @@ export default function MarketPrice() {
 
           {/* Grid de cidades */}
           <div className="cities-grid">
-            {prices.map((cityData, index) => {
+            {prices.map((cityData) => {
               const isBest = bestPrice && cityData.city === bestPrice.city && cityData.sellPrice > 0;
               const isWorst = worstPrice && cityData.city === worstPrice.city && cityData.sellPrice > 0 && prices.filter(p => p.sellPrice > 0).length > 1;
 
