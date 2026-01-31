@@ -4,6 +4,7 @@ import {
   Flame,
   Hammer,
   Truck,
+  Wallet,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -21,6 +22,12 @@ const MENU_ITEMS = [
     name: 'Refino',
     icon: Flame,
     description: 'Calculadora de refino'
+  },
+  {
+    id: 'session-tracker',
+    name: 'Sessões',
+    icon: Wallet,
+    description: 'Registro de lucros'
   },
   {
     id: 'crafting-calc',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Sidebar from './components/Sidebar';
 import MarketPrice from './components/MarketPrice';
 import RefiningCalc from './components/RefiningCalc';
+import SessionTracker from './components/SessionTracker';
 
 function App() {
   const [activePage, setActivePage] = useState('market-prices');
@@ -13,6 +14,8 @@ function App() {
         return <MarketPrice />;
       case 'refining-calc':
         return <RefiningCalc />;
+      case 'session-tracker':
+        return <SessionTracker />;
       case 'crafting-calc':
         return <div className="coming-soon-page">Calculadora de Crafting - Em breve!</div>;
       case 'transport-calc':
