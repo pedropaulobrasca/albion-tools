@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Search, X } from 'lucide-react';
 import { getPrices, CITIES, formatTimeAgo } from '../services/albionApi';
 import { ITEMS, getItemIconUrl, searchItems, TIERS, getTierFromId, ENCHANTMENTS, getItemIdWithEnchantment, QUALITIES } from '../data/items';
 
@@ -178,13 +179,14 @@ export default function MarketPrice() {
 
           {/* Campo de busca */}
           <div className="search-input-wrapper">
+            <Search className="search-icon" size={18} />
             <input
               ref={inputRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={handleInputFocus}
-              placeholder="🔍 Digite o nome do item..."
+              placeholder="Digite o nome do item..."
               className="search-input"
             />
             {searchTerm && (
@@ -196,7 +198,7 @@ export default function MarketPrice() {
                   setPrices(null);
                 }}
               >
-                x
+                <X size={14} />
               </button>
             )}
           </div>
